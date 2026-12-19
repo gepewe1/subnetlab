@@ -1,0 +1,91 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SubnetLab — Bittensor incentive stress-test lab</title>
+<style>
+:root{--bg:#0b0e14;--card:#141a26;--line:#232c3f;--txt:#e8edf7;--mut:#8b96b0;--acc:#5eead4;--warn:#fbbf24;--bad:#f87171}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 system-ui,sans-serif}
+header{padding:28px 24px 8px;max-width:1180px;margin:auto}
+h1{margin:0;font-size:30px}h1 span{color:var(--acc)}.sub{color:var(--mut);max-width:760px}
+main{max-width:1180px;margin:auto;padding:16px 24px 48px;display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button,select{background:#1c2537;color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:9px 14px;cursor:pointer;font:inherit}
+button.primary{background:var(--acc);color:#04211b;font-weight:700;border:0}
+label{color:var(--mut);font-size:13px}input[type=range]{accent-color:var(--acc)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kpi b{font-size:26px;display:block}.kpi span{color:var(--mut);font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:600}
+.pill{padding:2px 8px;border-radius:99px;font-size:12px;background:#1c2537}
+.honest{color:var(--acc)}.lazy{color:var(--mut)}.sybil{color:var(--bad)}.copier{color:var(--warn)}.bursty{color:#c4b5fd}
+.bar{height:8px;background:#1c2537;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:820px){.grid2{grid-template-columns:1fr}}
+canvas{width:100%;height:190px}footer{color:var(--mut);font-size:13px;text-align:center;padding:20px}
+</style></head><body>
+<header><h1>Subnet<span>Lab</span></h1>
+<p class="sub">Stress-test your Bittensor incentive mechanism <b>before</b> you deploy it.
+Simulate miners, validators, stake-weighted consensus, weight clipping and bonds —
+then attack your own subnet with sybil clones, lazy floods and copier cartels.</p></header>
+<main>
+<section class="card controls">
+ <label>Scenario <select id="scenario"></select></label>
+ <label>Seed <input id="seed" type="number" value="42" style="width:80px;background:#1c2537;color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:8px"></label>
+ <label>Weight clip quantile <input id="clip" type="range" min="50" max="100" value="90"> <b id="clipVal">0.90</b></label>
+ <button class="primary" id="run">▶ Run 30 tempos</button>
+ <button id="step">Step 1 tempo</button>
+ <button id="export">Export JSON</button>
+</section>
+<section class="kpis">
+ <div class="card kpi"><span>Tempo</span><b id="kTempo">0</b></div>
+ <div class="card kpi"><span>Honest emission share</span><b id="kHonest">—</b></div>
+ <div class="card kpi"><span>Emission Gini</span><b id="kGini">—</b></div>
+ <div class="card kpi"><span>Verdict</span><b id="kVerdict" style="font-size:19px">—</b></div>
+</section>
+<div class="grid2">
+ <section class="card"><h3>Honest share over time</h3><canvas id="chart" width="900" height="380"></canvas></section>
+ <section class="card"><h3>Emission by strategy (this tempo)</h3><div id="strat"></div></section>
+</div>
+<section class="card"><h3>Miner leaderboard</h3><div style="overflow:auto"><table id="tbl">
+<thead><tr><th>Rank</th><th>UID</th><th>Strategy</th><th>Quality</th><th>Emission τ</th><th>Total τ</th><th>Bond</th><th></th></tr></thead>
+<tbody></tbody></table></div></section>
+<section class="card"><h3>How it works</h3>
+<p class="sub">Each tempo: miners produce quality by strategy → validators score with noise/bias →
+stake-weighted consensus → weights clipped at your quantile → emissions split → bonds update by EMA.
+Deterministic per seed, so mechanism changes are A/B-testable. Engine is a pure ES module
+(<code>js/sim.js</code>) you can import into your own subnet test suite.</p></section>
+</main><footer>SubnetLab · Track 2 Developer Tools · 2026 Bittensor Global Hackathon · MIT</footer>
+<script type="module">
+import{createNetwork,step,SCENARIOS}from'./js/sim.js';
+const $=id=>document.getElementById(id);
+for(const[k,v]of Object.entries(SCENARIOS))$('scenario').add(new Option(v.label,k));
+let net,history=[];
+function reset(){net=createNetwork({seed:+$('seed').value,...SCENARIOS[$('scenario').value]});history=[];render(null)}
+function render(s){
+ $('kTempo').textContent=net.tempo;
+ if(!s){$('kHonest').textContent='—';$('kGini').textContent='—';$('kVerdict').textContent='ready';return}
+ $('kHonest').textContent=s.honestShare+'%';$('kGini').textContent=s.gini;
+ $('kVerdict').textContent=s.honestShare>=75?'🟢 mechanism holds':s.honestShare>=55?'🟡 leaking to attackers':'🔴 mechanism captured';
+ $('kVerdict').style.color=s.honestShare>=75?'var(--acc)':s.honestShare>=55?'var(--warn)':'var(--bad)';
+ $('strat').innerHTML=Object.entries(s.byStrategy).map(([k,v])=>
+  `<p><span class="pill ${k}">${k}</span> ×${v.count} · avg quality ${v.avgQuality} · <b>${v.emission} τ</b></p>
+   <div class="bar"><i style="width:${v.emission}%"></i></div>`).join('');
+ const max=Math.max(...s.miners.map(m=>m.emission),1);
+ document.querySelector('#tbl tbody').innerHTML=[...s.miners].sort((a,b)=>a.rank-b.rank).map(m=>
+  `<tr><td>#${m.rank}</td><td>${m.uid}</td><td><span class="pill ${m.strategy}">${m.strategy}</span></td>
+   <td>${m.quality}</td><td>${m.emission}</td><td>${m.totalEmission}</td><td>${m.bond}</td>
+   <td style="width:22%"><div class="bar"><i style="width:${m.emission/max*100}%"></i></div></td></tr>`).join('');
+ const c=$('chart'),x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);
+ x.strokeStyle='#232c3f';x.beginPath();x.moveTo(0,c.height*0.25);x.lineTo(c.width,c.height*0.25);x.stroke();
+ x.strokeStyle='#5eead4';x.lineWidth=3;x.beginPath();
+ history.forEach((h,i)=>{const px=i/Math.max(29,history.length-1)*c.width,py=c.height-(h.honestShare/100)*c.height;
+  i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke();
+}
+function doStep(){const s=step(net,{clipQuantile:+$('clip').value/100});history.push(s);render(s)}
+$('run').onclick=()=>{reset();for(let i=0;i<30;i++)doStep()};
+$('step').onclick=doStep;
+$('scenario').onchange=reset;$('seed').onchange=reset;
+$('clip').oninput=e=>$('clipVal').textContent=(e.target.value/100).toFixed(2);
+$('export').onclick=()=>{const blob=new Blob([JSON.stringify({scenario:$('scenario').value,seed:+$('seed').value,history},null,2)],{type:'application/json'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='subnetlab-run.json';a.click()};
+reset();for(let i=0;i<30;i++)doStep();
+</script></body></html>
