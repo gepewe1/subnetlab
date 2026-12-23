@@ -2,6 +2,12 @@
 
 **Track 2: Developer Tools & Infrastructure · 2026 Bittensor Global Hackathon (HackQuest)**
 
+- **Live demo:** https://gepewe1.github.io/subnetlab/
+- **Code:** https://github.com/gepewe1/subnetlab
+- **Demo video:** https://youtu.be/nw7SWZ6Zi6E
+- **Pitch video:** https://youtu.be/o8-pQQg7Ays
+- **HackQuest project:** https://www.hackquest.io/projects/SubnetLab-4Xmnya
+
 Every subnet team tunes its incentive mechanism blind: deploy to testnet, wait tempos,
 guess why emissions leaked to lazy miners or sybil clones. SubnetLab is a deterministic
 local lab for that loop. Simulate miners, validators, stake-weighted consensus, weight
@@ -24,8 +30,8 @@ The simulator is a pure ES module (`js/sim.js`), deterministic per seed:
 
 ```js
 import { runScenario, SCENARIOS } from './js/sim.js';
-const atk = runScenario({ seed: 3, ...SCENARIOS.sybilAttack }, 30);
-console.log(atk.final.honestShare); // 53.1 — mechanism leaking
+const atk = runScenario({ seed: 42, ...SCENARIOS.sybilAttack }, 30);
+console.log(atk.final.honestShare); // 51.5 — mechanism leaking
 ```
 
 ```bash
@@ -46,7 +52,15 @@ node tests/sim.test.mjs   # engine test suite
 
 ## Scenarios
 
-Baseline · Sybil attack (40% clones) · Lazy flood · Copier cartel.
+Honest emission share, seed 42, 30 tempos (the live demo's default run):
+
+| Scenario | Honest share |
+|---|---|
+| Baseline (mostly honest) | 85.9% |
+| Copier cartel | 74.4% |
+| Lazy flood | 63.1% |
+| Sybil attack (8 clones capture ~40% of emissions) | 51.5% |
+
 Each is A/B-testable: same seed, change the clip quantile, watch honest share move.
 Runs export to JSON for your design docs.
 

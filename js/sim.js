@@ -82,7 +82,7 @@ export function runScenario(opts={},tempos=30){
 
 export const SCENARIOS={
   baseline:{label:'Baseline (mostly honest)',mix:{honest:18,lazy:3,sybil:1,copier:1,bursty:1}},
-  sybilAttack:{label:'Sybil attack (40% clones)',mix:{honest:12,lazy:2,sybil:8,copier:1,bursty:1}},
+  sybilAttack:{label:'Sybil attack (8 clones)',mix:{honest:12,lazy:2,sybil:8,copier:1,bursty:1}},
   lazyFlood:{label:'Lazy flood',mix:{honest:10,lazy:10,sybil:2,copier:1,bursty:1}},
   copierCartel:{label:'Copier cartel',mix:{honest:14,lazy:2,sybil:2,copier:5,bursty:1}},
 };
